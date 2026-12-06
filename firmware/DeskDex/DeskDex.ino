@@ -1,12 +1,12 @@
 // =====================================================================
-//  Creature Hunt — micro-app for the Waveshare ESP32-C6-Touch-LCD-1.47 board
+//  DeskDex — micro-app for the Waveshare ESP32-C6-Touch-LCD-1.47 board
 //
 //  The Mac (relay/relay.mjs) picks the encounters, computes the scenery and prepares
 //  the pack images; it sends them over the USB cable. The board plays the encounter:
 //  alert, reveal, orb throws, catch or flee, and keeps count.
 //
 //  Link is USB cable ONLY. No WiFi, no Bluetooth.
-//  Save: NVS memory, namespace "creature-hunt".
+//  Save: NVS memory, namespace "deskdex".
 //  If unplugged during an encounter, it resumes when plugged back in; after 5 min without
 //  interaction, the creature is gone (MISSED).
 // =====================================================================
@@ -115,16 +115,24 @@ static void pushFrame() {
 static volatile bool touchIrq = false;
 static void IRAM_ATTR onTouchIrq() { touchIrq = true; }
 static bool touchDown = false;
-static uint32_t lastTouchSeenMs = 0;
+static uint32_t lastTouchSeenMs = 0, touchStartMs = 0;
+static int tx0 = 0, ty0 = 0, tx1 = 0, ty1 = 0;
 
-static bool touchRead() {
+static bool touchRead(int& x, int& y) {
   Wire.beginTransmission(AXS5106L_ADDR);
   Wire.write(0x01);
   if (Wire.endTransmission() != 0) return false;
   if (Wire.requestFrom((uint16_t)AXS5106L_ADDR, (size_t)14) != 14) return false;
   uint8_t d[14];
   Wire.readBytes(d, 14);
-  return d[1] != 0;
+  if (d[1] == 0) return false;
+  int rx = ((d[2] & 0x0F) << 8) | d[3];
+  int ry = ((d[4] & 0x0F) << 8) | d[5];
+  int px = TOUCH_FLIP_X ? (PANEL_W - 1 - rx) : rx;  // panel coordinates (portrait)
+  int py = TOUCH_FLIP_Y ? (PANEL_H - 1 - ry) : ry;
+  x = py;                                           // -> landscape, same rotation as the display
+  y = PANEL_W - 1 - px;
+  return true;
 }
 static void touchInit() {
   Wire.begin(PIN_TP_SDA, PIN_TP_SCL, 400000);
@@ -136,16 +144,28 @@ static void touchInit() {
   pinMode(PIN_TP_INT, INPUT_PULLUP);
   attachInterrupt(PIN_TP_INT, onTouchIrq, FALLING);
 }
-// returns true at the moment the finger lands
-static bool touchTapped() {
+// Gestures: TOUCH_TAP when the finger lifts without moving much, TOUCH_SWIPE_RIGHT for a
+// left-to-right swipe (night mode).
+enum { TOUCH_NONE, TOUCH_TAP, TOUCH_SWIPE_RIGHT };
+static const int SWIPE_MIN_PX = 60;
+static int touchGesture() {
   uint32_t now = millis();
-  bool was = touchDown;
   if (touchIrq || touchDown) {
     touchIrq = false;
-    if (touchRead()) { touchDown = true; lastTouchSeenMs = now; }
+    int x, y;
+    if (touchRead(x, y)) {
+      if (!touchDown) { touchDown = true; touchStartMs = now; tx0 = x; ty0 = y; }
+      tx1 = x; ty1 = y;
+      lastTouchSeenMs = now;
+    }
   }
-  if (touchDown && now - lastTouchSeenMs > 90) touchDown = false;
-  return touchDown && !was;
+  if (touchDown && now - lastTouchSeenMs > 90) {
+    touchDown = false;
+    int dx = tx1 - tx0, dy = ty1 - ty0;
+    if (dx >= SWIPE_MIN_PX && dx > abs(dy) * 3 / 2) return TOUCH_SWIPE_RIGHT;
+    if (abs(dx) < 30 && abs(dy) < 30 && now - touchStartMs < 800) return TOUCH_TAP;
+  }
+  return TOUCH_NONE;
 }
 
 // ------------------------------------------------------------- Small helpers
@@ -360,7 +380,10 @@ static void startEncounter(uint16_t id, int rar, int shiny, int biome, const cha
   saveNow();
 }
 
+static bool night = false;
+static void setNight(bool on);
 static void tap() {
+  if (night) { setNight(false); return; }  // asleep: the first touch only wakes the board
   lastTapMs = millis();
   if (sv.enc.active && timeValid()) sv.enc.lastTapEpoch = nowEpoch();
   if (phase == READY) setPhase(THROW);
@@ -373,7 +396,29 @@ static uint32_t secondsSinceTap() {
   return (millis() - lastTapMs) / 1000;
 }
 
+// ------------------------------------------------------------- Night mode (swipe left to right)
+// Screen off, no encounters: the Mac sends no creature while the board sleeps.
+// An encounter in progress is paused and resumes with a fresh 5 minutes on wake.
+static const int BL_ON = 220;
+static const uint32_t NIGHT_FADE_MS = 1600;
+static uint32_t nightAt = 0;
+static bool nightDark = false;
+static bool canSleep() { return phase == IDLE || phase == READY; }
+static void setNight(bool on) {
+  if (on == night) return;
+  night = on;
+  nightAt = millis();
+  nightDark = false;
+  prefs.putUChar("night", on ? 1 : 0);
+  Serial.printf("D %d\n", on ? 1 : 0);
+  if (!on) {
+    ledcWrite(PIN_LCD_BL, BL_ON);
+    if (sv.enc.active) { lastTapMs = millis(); sv.enc.lastTapEpoch = timeValid() ? nowEpoch() : 0; saveNow(); }
+  }
+}
+
 static void updatePhase() {
+  if (night) return;  // everything is frozen at night
   float e = (millis() - t0) / 1000.0f;
   if (resumePending) {  // plugged back in mid-encounter: wait for the Mac's clock to know whether it left
     if (timeValid() || millis() - bootMs > 15000) {
@@ -736,6 +781,13 @@ static void render() {
   if (!lastLinkMs || millis() - lastLinkMs > 15000) txt("MAC ?", 312, 8, 1, hex(0xff9a8a), 2);
 }
 
+static void drawNight() {
+  blendRect(0, 0, dc::W, dc::H, hex(0x05060f), 200);
+  txt("GOOD NIGHT", 160, 44, 4, hex(0xbfc8ff), 1);
+  txt("THE CREATURES WILL WAIT", 160, 92, 2, 0xFFFF, 1);
+  txt("TAP TO WAKE", 160, 120, 2, hex(0x8a93b8), 1);
+}
+
 // ------------------------------------------------------------- USB link with the Mac
 // Mac -> board (one command per line):
 //   ?                                   -> "H hunt 1" then "N <id> <shiny> <biome>"
@@ -750,10 +802,11 @@ static void render() {
 //   Y <new 0|1>                         reply to a catch
 //   a <seq>                             event acknowledged
 //   Z                                   -> "k" (the Mac waits before sending more)
-//   X throw | X restart                 tests
+//   X throw | X restart | X sleep | X wake   tests (sleep/wake = night mode)
 //   Q                                   -> "J {json}" debug state
 // Board -> Mac: "V/C/M <seq> <id> <shiny> <x>" (seen, caught [x = throw number], missed [x = 1 if 5 min timeout])
 //               "N <id> <shiny> <biome>": what to display (0 = no encounter)
+//               "D <1|0>": the board goes to sleep (swipe) / wakes up
 static inline int hexv(char c) { return c <= '9' ? c - '0' : (c | 32) - 'a' + 10; }
 static const char* nextTok(const char*& p) {
   while (*p == ' ') p++;
@@ -766,6 +819,7 @@ static long tokInt(const char*& p) { const char* s = nextTok(p); return strtol(s
 static void sendStatus() {
   if (sv.enc.active && phase != IDLE) Serial.printf("N %u %u %u\n", sv.enc.id, sv.enc.shiny, sv.enc.biome);
   else Serial.println("N 0 0 0");
+  Serial.printf("D %d\n", night ? 1 : 0);
 }
 
 static void handleLine(char* line) {
@@ -842,6 +896,7 @@ static void handleLine(char* line) {
     case 'E': {
       int id = tokInt(p), rar = tokInt(p), sh = tokInt(p), bi = tokInt(p);
       while (*p == ' ') p++;
+      if (night) { Serial.println("D 1"); break; }  // the board is asleep: no encounter
       if (sv.enc.active && phase != IDLE) break;  // an encounter is already running
       startEncounter(id, rar, sh, bi, p);
       break;
@@ -857,10 +912,12 @@ static void handleLine(char* line) {
       while (*p == ' ') p++;
       if (!strcmp(p, "throw")) tap();
       else if (!strcmp(p, "restart")) { saveNow(); delay(50); ESP.restart(); }
+      else if (!strcmp(p, "sleep")) { if (canSleep()) setNight(true); else Serial.println("D 0"); }
+      else if (!strcmp(p, "wake")) setNight(false);
       break;
     }
     case 'Q':
-      Serial.printf("J {\"app\":\"hunt\",\"phase\":%d,\"enc\":%u,\"balls\":%u,\"bg\":%d,\"img\":%d,\"time\":%d}\n", phase, sv.enc.active ? sv.enc.id : 0, sv.enc.balls, bgValid, slots[0].ready, timeValid());
+      Serial.printf("J {\"app\":\"hunt\",\"phase\":%d,\"enc\":%u,\"balls\":%u,\"bg\":%d,\"img\":%d,\"time\":%d,\"night\":%d}\n", phase, sv.enc.active ? sv.enc.id : 0, sv.enc.balls, bgValid, slots[0].ready, timeValid(), night);
       break;
     default: break;
   }
@@ -880,7 +937,7 @@ static void serialPoll() {
   if (lastLinkMs && millis() - lastResend > 5000) { lastResend = millis(); resendEvents(); }
 }
 
-// ------------------------------------------------------------- BOOT button: short press = throw, 2 s = restart
+// ------------------------------------------------------------- BOOT button: short press = throw (or wake), 2 s = restart
 static void bootButtonPoll() {
   static uint32_t pressedAt = 0;
   bool down = digitalRead(PIN_BOOT_BTN) == LOW;
@@ -914,7 +971,7 @@ void setup() {
   tzset();
   bootMs = millis();
 
-  prefs.begin("creature-hunt", false);  // dedicated NVS namespace, other programs leave it alone
+  prefs.begin("deskdex", false);  // dedicated NVS namespace, other programs leave it alone
   if (prefs.getBytesLength("s") != sizeof(sv) || prefs.getBytes("s", &sv, sizeof(sv)) != sizeof(sv) || sv.magic != SAVE_MAGIC) {
     memset(&sv, 0, sizeof(sv));
     sv.magic = SAVE_MAGIC;
@@ -929,10 +986,11 @@ void setup() {
   }
   // boot screen
   cv.clear(0);
-  txt("CREATURE HUNT", 160, 58, 4, hex(0x6fd3c7), 1);
+  txt("DESKDEX", 160, 58, 4, hex(0x6fd3c7), 1);
   txt(sv.enc.active ? "RESUMING ENCOUNTER..." : "WAITING FOR MAC...", 160, 104, 2, hex(0x9aa0b0), 1);
   pushFrame();
-  for (int i = 0; i <= 220; i += 20) { ledcWrite(PIN_LCD_BL, i); delay(15); }
+  for (int i = 0; i <= BL_ON; i += 20) { ledcWrite(PIN_LCD_BL, i); delay(15); }
+  if (prefs.getUChar("night", 0)) { night = true; nightAt = millis() - NIGHT_FADE_MS; }  // it was asleep: back to sleep
   Serial.printf("H hunt %d\n", PROTO_VERSION);
   sendStatus();
 }
@@ -940,9 +998,28 @@ void setup() {
 void loop() {
   static uint32_t lastFrame = 0;
   serialPoll();
-  if (touchTapped()) tap();
+  int g = touchGesture();
+  if (night) { if (g != TOUCH_NONE) setNight(false); }
+  else if (g == TOUCH_SWIPE_RIGHT) { if (canSleep()) setNight(true); }
+  else if (g == TOUCH_TAP) tap();
   bootButtonPoll();
   updatePhase();
+  if (night) {  // "good night" fade, then a black screen with the backlight off
+    uint32_t e = millis() - nightAt;
+    if (e < NIGHT_FADE_MS) {
+      if (millis() - lastFrame >= 40) {
+        lastFrame = millis();
+        render(); drawNight(); pushFrame();
+        ledcWrite(PIN_LCD_BL, (int)(BL_ON * (1.0f - (float)e / NIGHT_FADE_MS)));
+      }
+    } else if (!nightDark) {
+      nightDark = true;
+      ledcWrite(PIN_LCD_BL, 0);
+      cv.clear(0); pushFrame();
+    }
+    delay(5);
+    return;
+  }
   if (millis() - lastFrame >= 40) {
     lastFrame = millis();
     render();

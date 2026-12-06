@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the Creature Hunt Dex menu bar app -> build/Dex.app
+# Builds the DeskDex menu bar app -> build/Dex.app
 #   sh dex-mac/build.sh            build
 #   sh dex-mac/build.sh --install  build, copy to ~/Applications and launch at login
 set -e
@@ -11,9 +11,9 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Creature Hunt Dex</string>
-  <key>CFBundleDisplayName</key><string>Creature Hunt Dex</string>
-  <key>CFBundleIdentifier</key><string>local.creature-hunt.dex</string>
+  <key>CFBundleName</key><string>DeskDex</string>
+  <key>CFBundleDisplayName</key><string>DeskDex</string>
+  <key>CFBundleIdentifier</key><string>local.deskdex.dex</string>
   <key>CFBundleExecutable</key><string>Dex</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
@@ -26,7 +26,7 @@ codesign --force -s - "$OUT" >/dev/null 2>&1 || true
 echo "OK -> $OUT"
 if [ "$1" = "--install" ]; then
   mkdir -p "$HOME/Applications" "$HOME/Library/LaunchAgents"
-  LABEL=local.creature-hunt.dex
+  LABEL=local.deskdex.dex
   PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
   rm -rf "$HOME/Applications/Dex.app"

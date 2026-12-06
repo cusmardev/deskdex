@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mac relay for Creature Hunt (USB cable only, no network).
+// Mac relay for DeskDex (USB cable only, no network).
 //   node relay/relay.mjs                  run the relay (or start it with the Mac: sh relay/install.sh)
 //   node relay/relay.mjs force            trigger an encounter now (test)
 //   node relay/relay.mjs weather rain     force the weather (sun clouds rain storm snow fog); "auto" = normal weather
@@ -35,10 +35,11 @@ if (cmd) {
   try {
     if (cmd === 'force') console.log((await api('/api/force', 'POST')).message);
     else if (cmd === 'weather') console.log((await api('/api/weather?w=' + encodeURIComponent(process.argv[3] || 'auto'), 'POST')).message);
+    else if (cmd === 'sleep' || cmd === 'wake') console.log((await api('/api/sleep?on=' + (cmd === 'sleep' ? 1 : 0), 'POST')).message);
     else if (cmd === 'throw' || cmd === 'restart') console.log((await api('/api/test?x=' + cmd, 'POST')).message);
     else if (cmd === 'status') { const e = await api('/api/status'); console.log(`Dex: ${e.caught} caught / ${e.total} · ${e.missed} missed · board ${e.board ? 'connected' : 'not connected'} · weather ${e.weather} · next encounter ${e.next}`); }
-    else console.log('usage: node relay/relay.mjs [force | weather <sun|clouds|rain|storm|snow|fog|auto> | status | throw | restart]');
-  } catch { console.log('The Creature Hunt relay is not running. Start it with: node relay/relay.mjs'); }
+    else console.log('usage: node relay/relay.mjs [force | weather <sun|clouds|rain|storm|snow|fog|auto> | status | sleep | wake | throw | restart]');
+  } catch { console.log('The DeskDex relay is not running. Start it with: node relay/relay.mjs'); }
   process.exit(0);
 }
 
@@ -128,9 +129,13 @@ const hourNow = () => { const d = new Date(); return d.getHours() + d.getMinutes
 const tint = (biome) => biome === 'cave' ? [172, 166, 206] : M.mul(M.PTINT[periodNow()], M.WTINT[weather()]);
 const WIDX = ['sun', 'clouds', 'rain', 'storm', 'snow', 'fog'];
 
+// Rule: never a creature you already caught (missed ones can come back).
+// Once the dex is complete, everyone can come back.
 function pickSpecies(P, w) {
+  const left = SPECIES.some((s) => !state.dex[s.id]?.c);
   let sum = 0;
-  const ws = SPECIES.map((s) => { const v = M.weightOf(s, P, w); sum += v; return v; });
+  const ws = SPECIES.map((s) => { const v = left && state.dex[s.id]?.c ? 0 : M.weightOf(s, P, w); sum += v; return v; });
+  if (!sum) return SPECIES.find((s) => !state.dex[s.id]?.c) || SPECIES[0];  // none fits the current time or weather
   let x = Math.random() * sum;
   for (let i = 0; i < SPECIES.length; i++) { x -= ws[i]; if (x <= 0) return SPECIES[i]; }
   return SPECIES[0];
@@ -147,7 +152,7 @@ function idleBiome() {
 }
 
 // ---------------------------------------------------------------- USB link
-let link = null, ok = false, board = { enc: 0 }, waitK = null, busy = false;
+let link = null, ok = false, board = { enc: 0, asleep: false }, waitK = null, busy = false;
 const rgb565 = (r, g, b) => ((r & 0xf8) << 8) | ((g & 0xfc) << 3) | (b >> 3);
 const h4 = (v) => v.toString(16).padStart(4, '0');
 
@@ -256,6 +261,7 @@ async function resumeEncounter(id, shiny, biomeIdx) {
 }
 
 async function encounter(why) {
+  if (board.asleep) return 'The board is asleep (night mode): tap it to wake it up.';
   if (!ok || busy || board.enc) return 'The board is busy or not connected.';
   const P = periodNow(), w = weather();
   const sp = pickSpecies(P, w);
@@ -297,7 +303,7 @@ function onEvent(kind, seq, id, shiny, extra) {
       JSON.stringify({ id, name, file: sp?.src || null, shiny: !!shiny, rarity: sp ? M.RKEYS[sp.rar] : null, throw: extra, weather: weather(), period: periodNow(), date: new Date().toISOString(), pack: pack.name }, null, 1));
     state.last = { id, name, shiny: !!shiny, isNew, rarity: sp ? M.RAR[sp.rar].n : '', at: Date.now(), image: sp ? '/pack/' + (shiny && sp.shinySrc ? sp.shinySrc : sp.src) : null };
     log(`[catch] ${name}${shiny ? ' ✦' : ''} on throw ${extra}${isNew ? ' — new!' : ''}`);
-    setTimeout(() => notify('Creature Hunt', `${name}${shiny ? ' ✦ shiny' : ''} caught${isNew ? ' — new in the dex' : ''} (${caughtCount()} / ${SPECIES.length})`), 2000);
+    setTimeout(() => notify('DeskDex', `${name}${shiny ? ' ✦ shiny' : ''} caught${isNew ? ' — new in the dex' : ''} (${caughtCount()} / ${SPECIES.length})`), 2000);
   }
   if (kind === 'C' || kind === 'M') planNext();
   if (kind === 'M') { e.miss = (e.miss || 0) + 1; log(`[missed] ${name}${extra ? ' (5 min without interaction)' : ''}`); }
@@ -321,6 +327,16 @@ function onLine(line) {
     else (async () => { if (!board.orbSent) { board.orbSent = true; await sendOrb(); } sendIdle(true); })();
     return;
   }
+  m = line.match(/^D ([01])$/);
+  if (m && ok) {  // night mode: no encounters while the board sleeps
+    const asleep = m[1] === '1';
+    if (asleep !== board.asleep) {
+      board.asleep = asleep;
+      log(asleep ? '[night] board asleep, no encounters' : '[night] board awake');
+      if (!asleep) { if (!board.enc) { planNext(); lastIdleKey = ''; sendIdle(true); } save(); }
+    }
+    return;
+  }
   m = line.match(/^([VCM]) (\d+) (\d+) (\d+) (\d+)$/);
   if (m && ok) { onEvent(m[1], +m[2], +m[3], +m[4], +m[5]); return; }
   if (line.startsWith('J ')) { try { board.state = JSON.parse(line.slice(2)); } catch {} return; }
@@ -336,7 +352,7 @@ function tryOpen(port) {
   const rs = new tty.ReadStream(fd);
   rs.setRawMode(true);
   link = { fd, rs, port };
-  board = { enc: 0 };
+  board = { enc: 0, asleep: false };
   let buf = '';
   rs.on('data', (d) => {
     buf += d.toString('utf8');
@@ -361,7 +377,7 @@ setInterval(() => {
   if (!ok || busy) return;
   send('T ' + Math.floor(Date.now() / 1000));
   if (weather() !== lastW) { lastW = weather(); send('W ' + WIDX.indexOf(lastW)); }
-  if (board.enc) return;
+  if (board.enc || board.asleep) return;
   sendIdle(false);
   if (!state.nextAt) planNext(Math.max(state.lastEncounter || 0, Date.now() - delay().min * 60000));  // interrupted encounter, or first run
   if (Date.now() >= state.nextAt) encounter('random');
@@ -394,11 +410,18 @@ createServer(async (req, res) => {
     return json({ message: `Weather: ${weather()} (${weatherSource()})` });
   }
   if (url.pathname === '/api/test' && req.method === 'POST') { const x = url.searchParams.get('x'); if (x === 'restart') board.enc = 0; send('X ' + x); return json({ message: ok ? 'Sent to the board: ' + x : 'Board not connected.' }); }
+  if (url.pathname === '/api/sleep' && req.method === 'POST') {
+    const on = url.searchParams.get('on') === '1';
+    if (!ok) return json({ message: 'Board not connected.' });
+    send('X ' + (on ? 'sleep' : 'wake'));
+    return json({ message: on ? 'Night mode requested (refused during a throw animation).' : 'Wake-up requested.' });
+  }
   if (url.pathname === '/api/board') { send('Q'); await new Promise((r) => setTimeout(r, 600)); return json(board.state || {}); }
   if (url.pathname === '/api/status') {
     const next = new Date(state.nextAt || Date.now());
     return json({ caught: caughtCount(), total: SPECIES.length, missed: Object.values(state.dex).filter((d) => d.miss && !d.c).length, board: ok, weather: `${weather()} (${weatherSource()})`,
-      next: board.enc ? 'in progress' : next < new Date() ? 'now' : next.toTimeString().slice(0, 5), last: state.last || null,
+      asleep: !!board.asleep,
+      next: board.asleep ? 'asleep' : board.enc ? 'in progress' : next < new Date() ? 'now' : next.toTimeString().slice(0, 5), last: state.last || null,
       boardSide: boardSide(), delay: delay(), encounterAt: state.lastEncounter || 0, inEncounter: !!board.enc,
       orb: pack.orb?.file ? { image: '/pack/' + pack.orb.file, w: pack.orb.width || 32, h: pack.orb.height || 32, n: pack.orb.frames || 1 } : null, dex: url.searchParams.has('short') ? undefined : state.dex });
   }
@@ -427,7 +450,7 @@ function dexPage(compact) {
       const d = D[s.id], img = d.sh && s.shinySrc ? s.shinySrc : s.src, col = M.RAR[s.rar].col;
       return `<figure class="${d.c ? 'ok' : 'miss'}${d.sh ? ' sh' : ''}" style="--r:${col}"><img src="/pack/${esc(img)}" loading="lazy" alt=""><figcaption><span class="nm">${esc(s.name)}${d.sh ? ' ✦' : ''}</span><small>#${String(s.id).padStart(4, '0')} · ${d.c ? '×' + d.c : 'missed'}</small></figcaption></figure>`;
     }).join('');
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dex · Creature Hunt</title>
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dex · DeskDex</title>
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#0b0c10;--card2:#15171d;--line:#1b1e26;--txt:#e8eaf0;--mut:#8b91a3;--acc:#6fd3c7;--gold:#ffcf4a;--red:#ff6b6b}
 *{box-sizing:border-box}html,body{background:var(--bg)}body{margin:0;color:var(--txt);font:14px/1.4 -apple-system,system-ui,sans-serif;padding:${compact ? '12px' : '28px'};-webkit-font-smoothing:antialiased}
@@ -467,4 +490,4 @@ setTimeout(()=>location.reload(),30000);
 </script></html>`;
 }
 
-log('Creature Hunt relay started (saves: ' + SAVE + ')');
+log('DeskDex relay started (saves: ' + SAVE + ')');

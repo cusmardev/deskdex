@@ -3,11 +3,11 @@
 #   sh relay/install.sh               install and start
 #   sh relay/install.sh --uninstall   stop and remove
 # Real weather (optional): HUNT_LAT=48.85 HUNT_LON=2.35 sh relay/install.sh
-# Log: ~/Library/Logs/local.creature-hunt.relay.log
+# Log: ~/Library/Logs/local.deskdex.relay.log
 set -e
 cd "$(dirname "$0")"
 HERE="$(pwd)"
-LABEL=local.creature-hunt.relay
+LABEL=local.deskdex.relay
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 if [ "$1" = "--uninstall" ]; then rm -f "$PLIST"; echo "Relay removed."; exit 0; fi
