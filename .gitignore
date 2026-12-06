@@ -1,0 +1,11 @@
+# game saves (personal)
+relay/saves/
+proto/saves/
+# builds
+dex-mac/build/
+firmware/CreatureHunt/build/
+pack/.work.json
+pack/names.csv
+pack/names.xlsx
+.DS_Store
+node_modules/
