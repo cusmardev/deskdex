@@ -1,4 +1,4 @@
-// Creature Hunt types (in a header for the Arduino tool, which generates prototypes before the code).
+// DeskDex types (in a header for the Arduino tool, which generates prototypes before the code).
 #pragma once
 #include <stdint.h>
 

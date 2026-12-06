@@ -1,9 +1,9 @@
-// Creature Hunt Dex in the Mac menu bar.
+// DeskDex in the Mac menu bar.
 //  - orb icon + "caught / total"; click = the compact dex (relay page, 127.0.0.1:8766);
 //  - on every catch on the board: a small card drops down under the icon (animated creature, name,
 //    "New!"), the creature is filed into the dex, the counter goes up, the card closes;
 //  - the ball (PNG from the pack) leaves the board, crosses the screen and lands on the icon;
-//  - the icon disappears when the Creature Hunt relay isn't running (relay stopped).
+//  - the icon disappears when the DeskDex relay isn't running (relay stopped).
 // Nothing leaves the Mac: we only talk to the local relay.
 import AppKit
 import WebKit
@@ -64,7 +64,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     popover.contentSize = NSSize(width: 360, height: 580)
     popover.behavior = .transient
     // replay the last catch (testing): sh dex-mac/replay.sh
-    DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("local.creature-hunt.dex.replay"), object: nil, queue: .main) { [weak self] _ in self?.replay() }
+    DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("local.deskdex.dex.replay"), object: nil, queue: .main) { [weak self] _ in self?.replay() }
     poll()
     Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in self?.poll() }
   }

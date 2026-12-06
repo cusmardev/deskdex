@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Small local server for the Creature Hunt prototype (127.0.0.1 only, no outside network access).
+// Small local server for the DeskDex prototype (127.0.0.1 only, no outside network access).
 //   node proto/server.mjs
 // - serves the prototype and the pack (proto/ and pack/ folders);
 // - GET/POST /api/state?pack=…  : the save (dex + current encounter + time since the last encounter)
@@ -59,7 +59,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) return send(res, 404, '{"error":"unknown"}');
     // static files
     let p = decodeURIComponent(url.pathname);
-    if (p === '/') p = '/proto/creature-hunt.html';
+    if (p === '/') p = '/proto/deskdex.html';
     if (!/^\/(proto|pack)\//.test(p)) return send(res, 403, 'forbidden', 'text/plain');
     const file = normalize(join(ROOT, p));
     if (!file.startsWith(ROOT.endsWith(sep) ? ROOT : ROOT + sep) || file.startsWith(SAVE)) return send(res, 403, 'forbidden', 'text/plain');
@@ -70,6 +70,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Prototype: http://127.0.0.1:${PORT}/proto/creature-hunt.html`);
+  console.log(`Prototype: http://127.0.0.1:${PORT}/proto/deskdex.html`);
   console.log(`Saves: ${SAVE}`);
 });

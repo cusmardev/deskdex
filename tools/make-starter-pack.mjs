@@ -15,7 +15,7 @@ const PACK = join(ROOT, 'pack');
 const N = Math.max(1, Math.min(1024, Number(process.argv[2]) || 1024));
 
 // ---------------------------------------------------------------- code taken from the prototype
-const L = readFileSync(join(ROOT, 'proto', 'creature-hunt.html'), 'utf8').split('\n');
+const L = readFileSync(join(ROOT, 'proto', 'deskdex.html'), 'utf8').split('\n');
 const find = (p, from = 0) => { const i = L.findIndex((l, k) => k >= from && l.startsWith(p)); if (i < 0) throw new Error('prototype: "' + p + '" not found'); return i; };
 const blk = (a, b) => L.slice(a, b).join('\n');
 const src = [

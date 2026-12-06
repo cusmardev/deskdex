@@ -1,10 +1,11 @@
 <div align="center">
 
-# Creature Hunt
+# DeskDex
 
-**Catch your creatures at the office, one tap at a time.**
+**Catch creatures at your desk. One tap. Bring your own designs.**
 
-A tiny ESP32 screen on your desk, a menu bar app on your Mac, and your own creature designs.
+A tiny ESP32 screen next to your keyboard, a dex in your Mac's menu bar, and creatures that show
+up while you work.
 
 [![by Cusmar.dev](https://img.shields.io/badge/by-Cusmar.dev-111111?style=flat-square)](https://cusmar.dev)
 ![ESP32-C6](https://img.shields.io/badge/ESP32--C6-Arduino-00979D?style=flat-square)
@@ -20,12 +21,13 @@ A tiny ESP32 screen on your desk, a menu bar app on your Mac, and your own creat
 
 ## What it is
 
-Creature Hunt turns a small touch screen next to your Mac into a creature-catching game that
+DeskDex turns a small touch screen next to your Mac into a creature-catching game that
 lives alongside your workday.
 
 Every 10 to 30 minutes, a creature shows up on the board. **Tap the screen to throw the orb.** You
 get three tries. When you catch it, the orb leaves the board, flies across your Mac's screen and
-lands in the menu bar, where your collection (the "dex") grows.
+lands in the menu bar, where your collection (the "dex") grows. A creature you already caught never
+shows up again, so every encounter moves your dex forward.
 
 It's built to hold **your designs**. Drop in your own characters, your studio's mascots, or artwork
 from a license you hold, and they become the creatures you catch at your desk. A starter pack of
@@ -38,6 +40,8 @@ from a license you hold, and they become the creatures you catch at your desk. A
 | 🎨 **Bring your own creatures** | One animated GIF per creature, plus an optional shiny. One command builds the pack. |
 | 👆 **One-tap gameplay** | Tap to throw, three tries per encounter. Ignore it for 5 minutes and the creature wanders off. |
 | 🕰️ **Made for the workday** | One encounter every 10 to 30 min by default, adjustable from the menu bar. |
+| 🆕 **Always something new** | Creatures you already caught never come back. Missed ones can return for a second chance. |
+| 🌙 **Night mode** | Swipe left to right: the screen turns off and encounters pause, so nothing slips away while you're gone. Tap to wake. |
 | ✨ **Rarity and surprises** | Five rarities, shinies (1 in 256), and legendaries that only appear at a given time of day in given weather. |
 | 🌄 **Living landscapes** | 13 pixel-art biomes. The sky follows the real time (dawn, day, dusk, night) and the weather changes who shows up. |
 | 🔌 **No network** | The board talks to your Mac over the USB cable only. Its Wi-Fi and Bluetooth are never turned on. |
@@ -88,7 +92,7 @@ arduino-cli lib install "GFX Library for Arduino@1.6.7"
 Plug the board in, find its port with `arduino-cli board list`, then build and upload:
 
 ```bash
-arduino-cli compile --upload -p /dev/cu.usbmodem* --fqbn "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=4M,PartitionScheme=huge_app,CPUFreq=160" firmware/CreatureHunt
+arduino-cli compile --upload -p /dev/cu.usbmodem* --fqbn "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=4M,PartitionScheme=huge_app,CPUFreq=160" firmware/DeskDex
 ```
 
 Flashing replaces whatever program is already on the board.
@@ -133,6 +137,8 @@ Rarity, activity time, types, biome and legendary conditions are set per creatur
 ## Everyday use
 
 - **Tap the board's screen** to throw the orb.
+- **Swipe left to right** to put the board to sleep (night mode): screen off, no encounters until you
+  tap it again. A creature already on screen waits for you, with a fresh 5 minutes when you wake it.
 - **Click** the orb in the menu bar to open your dex: progress, last catch, rarities.
 - **Right-click** it for settings: which screen the animation plays on, which side of the Mac the
   board sits on, the delay between encounters, and a replay of the last catch.
@@ -145,6 +151,7 @@ Rarity, activity time, types, biome and legendary conditions are set per creatur
 | `node relay/relay.mjs force` | Trigger an encounter now |
 | `node relay/relay.mjs status` | Show dex progress, board connection, weather, next encounter |
 | `node relay/relay.mjs weather rain` | Force the weather (`sun` `clouds` `rain` `storm` `snow` `fog`, or `auto`) |
+| `node relay/relay.mjs sleep` / `wake` | Night mode on or off, same as swiping and tapping |
 | `node relay/relay.mjs throw` | Simulate a tap on the board |
 | `sh dex-mac/replay.sh` | Replay the last catch animation |
 
@@ -169,16 +176,17 @@ HUNT_LAT=48.85 HUNT_LON=2.35 sh relay/install.sh
 
 | Problem | Fix |
 |---|---|
-| The board shows "WAITING FOR MAC..." | Check the relay is running: `node relay/relay.mjs status`. Logs: `~/Library/Logs/local.creature-hunt.relay.log` |
+| The board shows "WAITING FOR MAC..." | Check the relay is running: `node relay/relay.mjs status`. Logs: `~/Library/Logs/local.deskdex.relay.log` |
 | `Arduino_GFX_Library.h` not found when compiling | Install the library (step 1), or pass `--libraries <folder>` to `arduino-cli compile` |
 | No creature appears | Encounters come every 10 to 30 min. Run `node relay/relay.mjs force` to test right away |
 | "Pillow is missing" | `pip3 install pillow`, then run `sh relay/install.sh` again |
+| No encounter for hours | The board may be in night mode (status says `asleep`): tap the screen |
 | The orb flies to the wrong side | Right-click the menu bar orb and set which side of the screen the board is on |
 
 ## Project layout
 
 ```
-firmware/CreatureHunt/   board program (Arduino, ESP32-C6)
+firmware/DeskDex/        board program (Arduino, ESP32-C6)
 relay/                   Mac relay (Node, no dependencies) + image conversion (Python/Pillow)
 dex-mac/                 menu bar app (Swift, no Xcode project needed)
 pack/                    starter pack + guide to make your own
@@ -187,7 +195,7 @@ tools/                   starter pack generator, pack builder, naming tools
 ```
 
 The world rules (`relay/world.mjs`) come from the prototype. To change them, edit
-`proto/creature-hunt.html`, then run `python3 tools/extract-world.py`. The starter pack can be
+`proto/deskdex.html`, then run `python3 tools/extract-world.py`. The starter pack can be
 rebuilt identically with `node tools/make-starter-pack.mjs`.
 
 ## License

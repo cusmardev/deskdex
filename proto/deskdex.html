@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Creature Hunt</title>
+<title>DeskDex</title>
 <style>
 :root{--bg:#17181c;--panel:#22242b;--panel2:#2a2d35;--ink:#ecebe6;--mut:#9b9ca5;--line:#353842;--acc:#6fd3c7;--gold:#ffcf4a;--miss:#ff7a6a}
 *{box-sizing:border-box}
@@ -106,7 +106,7 @@ ul.rules{margin:0;padding-left:18px;color:#cfcfcf;font-size:13px}ul.rules li{mar
 </head>
 <body>
 <header class="top">
-  <h1>Creature Hunt — prototype</h1>
+  <h1>DeskDex — prototype</h1>
   <p class="sub" id="packLine">Loading pack…</p>
 </header>
 
@@ -263,8 +263,11 @@ function weightOf(sp,P,w){
   if(sp.rar===4)return sp.cond?((sp.cond.p===P&&sp.cond.w===w)?RAR[4].w:0):.4;
   return RAR[sp.rar].w*((ACT[sp.act]||{})[P]??1);
 }
+// never a creature you already caught (missed ones can come back); complete dex = everyone comes back
 function pickSpecies(P,w){
-  let sum=0;const ws=SPECIES.map(s=>{const v=weightOf(s,P,w);sum+=v;return v});
+  const left=SPECIES.some(s=>!dex[s.id]?.c);
+  let sum=0;const ws=SPECIES.map(s=>{const v=left&&dex[s.id]?.c?0:weightOf(s,P,w);sum+=v;return v});
+  if(!sum)return SPECIES.find(s=>!dex[s.id]?.c)||SPECIES[0];
   let x=Math.random()*sum;for(let i=0;i<SPECIES.length;i++){x-=ws[i];if(x<=0)return SPECIES[i]}return SPECIES[0];
 }
 

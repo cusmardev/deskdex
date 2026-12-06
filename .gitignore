@@ -3,7 +3,7 @@ relay/saves/
 proto/saves/
 # builds
 dex-mac/build/
-firmware/CreatureHunt/build/
+firmware/DeskDex/build/
 pack/.work.json
 pack/names.csv
 pack/names.xlsx
