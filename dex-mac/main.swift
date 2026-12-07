@@ -52,14 +52,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate {
       b.sendAction(on: [.leftMouseUp, .rightMouseUp])
     }
     NSApp.appearance = NSAppearance(named: .darkAqua)   // dark everywhere
-    let cfg = WKWebViewConfiguration()
-    web = WKWebView(frame: NSRect(x: 0, y: 0, width: 360, height: 580), configuration: cfg)
-    web.setValue(false, forKey: "drawsBackground")       // no white flash while loading
-    web.underPageBackgroundColor = .black
-    web.navigationDelegate = self
-    let vc = NSViewController()
-    vc.view = web
-    popover.contentViewController = vc
+    makeWeb()
     popover.appearance = NSAppearance(named: .darkAqua)
     popover.contentSize = NSSize(width: 360, height: 580)
     popover.behavior = .transient
@@ -88,6 +81,28 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     return img
   }
 
+  // fresh web view on every open: after days of sleep, macOS can shut down the old one's
+  // web engine and the popover stayed empty
+  func makeWeb() {
+    let cfg = WKWebViewConfiguration()
+    let w = WKWebView(frame: NSRect(x: 0, y: 0, width: 360, height: 580), configuration: cfg)
+    w.setValue(false, forKey: "drawsBackground")       // no white flash while loading
+    w.underPageBackgroundColor = .black
+    w.navigationDelegate = self
+    web = w
+    let vc = NSViewController()
+    vc.view = w
+    popover.contentViewController = vc
+    popover.contentSize = NSSize(width: 360, height: 580)
+  }
+
+  // web engine died while the popover is open: rebuild and reload
+  func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
+    guard w === web else { return }
+    makeWeb()
+    if popover.isShown { web.load(URLRequest(url: URL(string: BASE + "/?compact=1")!)) }
+  }
+
   // "Open the full dex": in the browser, not in the popover
   func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
     if let u = a.request.url, u.query?.contains("settings=1") == true {
@@ -105,6 +120,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     guard let b = item.button else { return }
     if let ev = NSApp.currentEvent, ev.type == .rightMouseUp || ev.modifierFlags.contains(.control) { showMenu(); return }
     if popover.isShown { popover.performClose(nil); return }
+    makeWeb()
     web.load(URLRequest(url: URL(string: BASE + "/?compact=1")!))
     popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
     NSApp.activate(ignoringOtherApps: true)
