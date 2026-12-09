@@ -62,20 +62,24 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in self?.poll() }
   }
 
-  // small hand-drawn orb (no file to bundle)
+  // small hand-drawn orb (no file to bundle): the DeskDex orb, turquoise with a diagonal gold band
   static func orbIcon() -> NSImage {
     let img = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { r in
       let c = NSBezierPath(ovalIn: r.insetBy(dx: 1.5, dy: 1.5))
-      NSColor(calibratedRed: 0.91, green: 0.25, blue: 0.24, alpha: 1).setFill(); c.fill()
+      NSColor(calibratedRed: 0.35, green: 0.77, blue: 0.89, alpha: 1).setFill(); c.fill()
       NSGraphicsContext.saveGraphicsState()
-      NSBezierPath(rect: NSRect(x: 0, y: 0, width: 16, height: 8)).addClip()
-      NSColor.white.setFill(); c.fill()
+      c.addClip()
+      // darker lower-right half for volume
+      let shade = NSBezierPath(); shade.move(to: NSPoint(x: 16, y: 16)); shade.line(to: NSPoint(x: 16, y: 0)); shade.line(to: NSPoint(x: 0, y: 0)); shade.close()
+      NSColor(calibratedRed: 0.20, green: 0.55, blue: 0.70, alpha: 1).setFill(); shade.fill()
+      // diagonal gold band
+      let band = NSBezierPath(); band.move(to: NSPoint(x: 0, y: 4)); band.line(to: NSPoint(x: 16, y: 12)); band.lineWidth = 2.6
+      NSColor(calibratedRed: 1, green: 0.81, blue: 0.29, alpha: 1).setStroke(); band.stroke()
       NSGraphicsContext.restoreGraphicsState()
-      NSColor(calibratedWhite: 0.1, alpha: 1).setStroke()
+      NSColor(calibratedRed: 0.06, green: 0.13, blue: 0.20, alpha: 1).setStroke()
       c.lineWidth = 1.2; c.stroke()
-      let band = NSBezierPath(); band.move(to: NSPoint(x: 1.5, y: 8)); band.line(to: NSPoint(x: 14.5, y: 8)); band.lineWidth = 1.2; band.stroke()
-      let btn = NSBezierPath(ovalIn: NSRect(x: 5.5, y: 5.5, width: 5, height: 5))
-      NSColor.white.setFill(); btn.fill(); btn.lineWidth = 1.2; btn.stroke()
+      // highlight
+      NSColor.white.setFill(); NSBezierPath(ovalIn: NSRect(x: 4.2, y: 9.6, width: 2.6, height: 2.2)).fill()
       return true
     }
     return img
