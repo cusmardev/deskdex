@@ -1,5 +1,7 @@
 <div align="center">
 
+![DeskDex: catch creatures at your desk](docs/banner.png)
+
 # DeskDex
 
 **Catch creatures at your desk. One tap. Bring your own designs.**
@@ -13,11 +15,34 @@ up while you work.
 ![Node](https://img.shields.io/badge/Node.js-18%2B-339933?style=flat-square&logo=node.js&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 
-![A few creatures from the starter pack](docs/creatures.png)
+<img src="docs/gameplay.gif" width="640" alt="An encounter on the board: the creature appears, one tap throws the orb, it wobbles, caught. Then night mode.">
+
+<sub>A full encounter on the board, then night mode. Recorded from the web prototype.</sub>
 
 </div>
 
 ---
+
+## Ready to play, or make it yours
+
+![Ready to play with 1024 creatures, or fill it with your own animations](docs/ready-or-custom.png)
+
+### 🎮 Ready to play
+
+DeskDex comes with **1024 original creatures**, drawn by code. Flash the board, start the relay, and
+the first one shows up within minutes. Nothing else to download.
+
+### 🎨 Make it yours
+
+**Use the animations of your favorite universes.** Your own characters, your studio's mascots, the
+pixel-art sprites you love: one animated GIF per creature in `pack/creatures/`, one command, and
+they're the ones walking onto your desk.
+
+> **DeskDex ships no artwork other than its own starter pack.** Whatever you add stays on your Mac
+> and is yours to manage: keep third-party art for your own desk, and only share or publish images
+> you have the rights to.
+
+Full guide: [Use your own designs](#use-your-own-designs).
 
 ## What it is
 
@@ -48,13 +73,7 @@ from a license you hold, and they become the creatures you catch at your desk. A
 
 ## How it works
 
-```mermaid
-flowchart LR
-  B["ESP32 board<br/>touch screen"] <-- "USB serial" --> R["Relay<br/>(Node, on your Mac)"]
-  R -- "local HTTP 127.0.0.1" --> D["Dex app<br/>(menu bar)"]
-  R --> P[("pack/<br/>your creatures")]
-  R --> S[("relay/saves/<br/>your dex")]
-```
+![The Mac sends landscapes, creatures, time and weather to the board over USB; the board sends back taps and catches](docs/how-it-talks.png)
 
 - **The board** (`firmware/`) shows the landscape and the creature, handles your taps and plays the
   throw, shake and catch animations. It keeps the current encounter in memory, so unplugging it
