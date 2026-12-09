@@ -201,6 +201,7 @@ HUNT_LAT=48.85 HUNT_LON=2.35 sh relay/install.sh
 | "Pillow is missing" | `pip3 install pillow`, then run `sh relay/install.sh` again |
 | No encounter for hours | The board may be in night mode (status says `asleep`): tap the screen |
 | The orb flies to the wrong side | Right-click the menu bar orb and set which side of the screen the board is on |
+| A round placeholder blob instead of your creature, or catches reaching the Mac late | Another program has the board's port open (serial monitor, another relay) and steals messages. The relay log names it: close it |
 
 ## Project layout
 
