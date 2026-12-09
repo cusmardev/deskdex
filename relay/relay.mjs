@@ -274,10 +274,15 @@ async function encounter(why) {
   save();
   log(`[encounter] ${sp.name}${shiny ? ' ✦' : ''} · ${M.RAR[sp.rar].n} · ${M.BIOME_N[biome]} (${why})`);
   await sendMany(bgLines(biome));
-  try { await sendMany(spriteLines(0, sp.id, creatureImg(sp, shiny, biome))); } catch (e) { log('[image]', sp.name, e.message); }
-  send(`E ${sp.id} ${sp.rar} ${shiny ? 1 : 0} ${M.BIOMES.indexOf(biome)} ${sp.name.slice(0, 22)}`);
+  try { if (!(await sendMany(spriteLines(0, sp.id, creatureImg(sp, shiny, biome))))) log('[image]', sp.name, ': the board did not receive all of it'); } catch (e) { log('[image]', sp.name, e.message); }
+  send(`E ${sp.id} ${sp.rar} ${shiny ? 1 : 0} ${M.BIOMES.indexOf(biome)} ${boardName(sp.name)}`);
   busy = false;
   return `Encounter: ${sp.name}${shiny ? ' (shiny)' : ''}.`;
+}
+
+// the board font is ASCII only: strip accents (É -> E), ♀/♂ -> F/M
+function boardName(n) {
+  return n.replace(/♀/g, 'F').replace(/♂/g, 'M').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '').slice(0, 22);
 }
 
 function notify(title, text) {
@@ -349,6 +354,12 @@ function tryOpen(port) {
     fd = openSync(port, FS.O_RDWR | FS.O_NOCTTY | FS.O_NONBLOCK);
     execFile('stty', ['-f', port, '115200', 'raw', '-echo', '-hupcl', 'clocal'], () => {});
   } catch { return; }
+  // another program reading the same port (serial monitor, another relay) steals messages:
+  // images arrive incomplete and catches reach the Mac late. Say so once.
+  execFile('lsof', ['-t', port], (e, out) => {
+    const others = String(out || '').split('\n').filter((p) => p && +p !== process.pid);
+    if (others.length) log(`[board] warning: another program also has ${port} open (pid ${others.join(', ')}). Close it, or images and catches will get lost.`);
+  });
   const rs = new tty.ReadStream(fd);
   rs.setRawMode(true);
   link = { fd, rs, port };
