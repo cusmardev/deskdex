@@ -9,7 +9,7 @@
 A tiny ESP32 screen next to your keyboard, a dex in your Mac's menu bar, and creatures that show
 up while you work.
 
-[![by Cusmar.dev](https://img.shields.io/badge/by-Cusmar.dev-111111?style=flat-square)](https://cusmar.dev)
+[![by Cusmar.dev](https://img.shields.io/badge/by-Cusmar.dev-111111?style=flat-square)](https://github.com/cusmardev)
 ![ESP32-C6](https://img.shields.io/badge/ESP32--C6-Arduino-00979D?style=flat-square)
 ![macOS](https://img.shields.io/badge/macOS-13%2B-000000?style=flat-square&logo=apple)
 ![Node](https://img.shields.io/badge/Node.js-18%2B-339933?style=flat-square&logo=node.js&logoColor=white)
@@ -45,6 +45,8 @@ they're the ones walking onto your desk.
 Full guide: [Use your own designs](#use-your-own-designs).
 
 ## What it is
+
+![A desk with the board on its stand, a USB-C cable and a Mac: a creature shows up on the board, one tap throws the orb, and the catch flies to the Mac's menu bar](docs/desk-setup.gif)
 
 DeskDex turns a small touch screen next to your Mac into a creature-catching game that
 lives alongside your workday.
@@ -227,6 +229,6 @@ uses the same license. Creatures you add yourself stay under their own rights.
 
 <div align="center">
 
-Designed and built by **[Cusmar.dev](https://cusmar.dev)**
+Designed and built by **[Cusmar.dev](https://github.com/cusmardev)**
 
 </div>
